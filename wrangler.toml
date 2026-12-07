@@ -1,0 +1,23 @@
+name = "yume-anime-chat"
+main = "worker/index.ts"
+compatibility_date = "2025-08-01"
+
+# The Worker handles /api/* and falls through to the built SPA.
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+run_worker_first = true
+not_found_handling = "single-page-application"
+
+[vars]
+APP_NAME = "Yume"
+APP_URL = "http://localhost:5173"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "yume-db"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+[observability]
+enabled = true

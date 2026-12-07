@@ -1,0 +1,9 @@
+# Copy this file to `.dev.vars` and fill in the values.
+# `.dev.vars` is gitignored and is loaded by `wrangler dev`.
+
+# Google AI Studio key: https://aistudio.google.com/apikey
+# Leave empty to use the built-in offline demo engine.
+GEMINI_API_KEY=
+GEMINI_MODEL=gemini-3.5-flash-lite
+
+APP_URL=http://localhost:5173

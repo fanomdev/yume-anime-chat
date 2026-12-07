@@ -1,0 +1,41 @@
+{
+  "name": "yume-anime-chat",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Yume — a minimal c.ai-style anime character chat on Cloudflare Workers + D1 with Gemini.",
+  "scripts": {
+    "predev": "node scripts/prepare-dev.mjs",
+    "dev": "concurrently -k -n worker,web -c cyan,magenta \"npm:dev:worker\" \"npm:dev:web\"",
+    "dev:worker": "wrangler dev --port 8787",
+    "dev:web": "vite --host 0.0.0.0 --port 5173",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 0.0.0.0 --port 4173",
+    "deploy": "npm run build && wrangler deploy",
+    "db:local": "wrangler d1 migrations apply yume-db --local",
+    "seed:local": "wrangler d1 execute yume-db --local --file=./migrations/0002_seed.sql",
+    "seed:full": "node scripts/seed-full.mjs",
+    "db:reset": "node scripts/reset-local-db.mjs"
+  },
+  "dependencies": {
+    "@yogesharc/thinking-orbs": "^0.1.2",
+    "gradflow": "^0.4.0",
+    "lucide-react": "^0.475.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.30.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261203.1",
+    "@types/react": "^18.3.18",
+    "@types/react-dom": "^18.3.5",
+    "@vitejs/plugin-react": "^4.3.4",
+    "autoprefixer": "^10.4.20",
+    "concurrently": "^9.1.2",
+    "postcss": "^8.5.3",
+    "tailwindcss": "^3.4.17",
+    "typescript": "^5.7.3",
+    "vite": "^6.2.0",
+    "wrangler": "^4.14.0"
+  }
+}
