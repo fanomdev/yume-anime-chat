@@ -25,6 +25,7 @@ import {
 } from './auth';
 import {
   createConversation,
+  createCustomCharacter,
   defaultSettings,
   findCharacter,
   findLatestConversation,
@@ -49,7 +50,9 @@ import {
   suggestionsFor,
   type AiTurn,
 } from './ai';
+import { searchAniList } from './anilist';
 import type {
+  AniListCandidate,
   AuthResponse,
   Bootstrap,
   ConversationDetail,
@@ -167,16 +170,87 @@ async function handleLogout(request: Request, env: Env): Promise<Response> {
   });
 }
 
+function cleanField(value: unknown, max: number, fallback = ''): string {
+  const trimmed = str(value).trim();
+  return (trimmed || fallback).slice(0, max);
+}
+
+function parsePersonality(value: unknown): string[] {
+  const source = Array.isArray(value) ? value : typeof value === 'string' ? value.split(',') : [];
+  return source
+    .map((item) => str(item).trim())
+    .filter(Boolean)
+    .slice(0, 20)
+    .map((item) => item.slice(0, 48));
+}
+
+function safeAvatarUrl(value: unknown): string {
+  const raw = str(value).trim();
+  if (!raw) return '';
+  if (raw.startsWith('/')) return raw.slice(0, 500);
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') return parsed.toString().slice(0, 500);
+  } catch {
+    // Fall back to generated artwork rather than emitting an unsafe URL.
+  }
+  return '';
+}
+
+async function handleCreateCharacter(request: Request, env: Env): Promise<Response> {
+  const auth = await requireUser(request, env);
+  const body = await readJson<Record<string, unknown>>(request);
+  const name = cleanField(body.name, 80);
+  if (name.length < 1) fail(400, 'Name is required.', 'NAME_REQUIRED', { name: 'Give your character a name.' });
+  if (name.length > 80) fail(400, 'Name is too long.', 'NAME_TOO_LONG');
+
+  const description = cleanField(body.description, 1200);
+  const tagline = cleanField(body.tagline, 180, description.slice(0, 160));
+  const universe = cleanField(body.universe, 120, 'Original');
+  const category = cleanField(body.category, 32, 'Custom');
+  const personality = parsePersonality(body.personality);
+  const created = await createCustomCharacter(env, auth.userId, {
+    name,
+    universe,
+    category,
+    avatarUrl: safeAvatarUrl(body.avatarUrl || body.imageUrl),
+    tagline,
+    description,
+    personality,
+    appearance: cleanField(body.appearance, 800),
+    speakingStyle: cleanField(body.speakingStyle, 300, 'natural, in-character speech'),
+    greeting: cleanField(body.greeting, 300, `*meets your eyes* I'm ${name}. What would you like to talk about?`),
+    tags: parsePersonality(body.tags).length ? parsePersonality(body.tags) : undefined,
+  });
+  if (!created) fail(500, 'Could not create character.');
+  return json(created, 201);
+}
+
+async function handleAniListSearch(request: Request, env: Env, url: URL): Promise<Response> {
+  await requireUser(request, env);
+  const query = url.searchParams.get('q')?.trim() || '';
+  if (!query) return json({ items: [] });
+  try {
+    const items: AniListCandidate[] = await searchAniList(query.slice(0, 120));
+    return json({ items });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'AniList is unavailable.';
+    fail(502, `Could not search AniList: ${message}`, 'ANILIST_ERROR');
+  }
+}
+
 async function handleCharacters(request: Request, env: Env, url: URL): Promise<Response> {
+  const auth = await authenticate(request, env);
   const q = url.searchParams.get('q')?.trim() || '';
   const category = url.searchParams.get('category') || 'All';
   const limit = Number(url.searchParams.get('limit') || 60);
   const offset = Number(url.searchParams.get('offset') || 0);
-  return json(await searchCharacters(env, { q, category, limit, offset }));
+  return json(await searchCharacters(env, { q, category, limit, offset }, auth?.userId ?? null));
 }
 
-async function handleCharacter(env: Env, idOrSlug: string): Promise<Response> {
-  const character = await findCharacter(env, idOrSlug);
+async function handleCharacter(request: Request, env: Env, idOrSlug: string): Promise<Response> {
+  const auth = await authenticate(request, env);
+  const character = await findCharacter(env, idOrSlug, auth?.userId ?? null);
   if (!character) fail(404, 'Character not found.', 'NOT_FOUND');
   return json(character);
 }
@@ -190,7 +264,7 @@ async function handleCreateConversation(request: Request, env: Env): Promise<Res
   const auth = await requireUser(request, env);
   const body = await readJson<Record<string, unknown>>(request);
   const characterId = str(body.characterId);
-  const character = await findCharacter(env, characterId);
+  const character = await findCharacter(env, characterId, auth.userId);
   if (!character) fail(404, 'Character not found.', 'NOT_FOUND');
   if (body.new !== true) {
     const existing = await findLatestConversation(env, auth.userId, character.id);
@@ -449,13 +523,15 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (path === '/api/auth/login' && method === 'POST') return handleLogin(request, env);
   if (path === '/api/auth/logout' && method === 'POST') return handleLogout(request, env);
   if (path === '/api/characters' && method === 'GET') return handleCharacters(request, env, url);
+  if (path === '/api/characters' && method === 'POST') return handleCreateCharacter(request, env);
   if (path === '/api/conversations' && method === 'GET') return handleConversations(request, env);
   if (path === '/api/conversations' && method === 'POST') return handleCreateConversation(request, env);
   if (path === '/api/settings' && (method === 'GET' || method === 'PATCH')) return handleSettings(request, env);
   if (path === '/api/profile' && method === 'PATCH') return handleProfile(request, env);
+  if (path === '/api/anilist/search' && method === 'GET') return handleAniListSearch(request, env, url);
 
   const characterMatch = /^\/api\/characters\/([^/]+)$/.exec(path);
-  if (characterMatch && method === 'GET') return handleCharacter(env, decodeURIComponent(characterMatch[1]));
+  if (characterMatch && method === 'GET') return handleCharacter(request, env, decodeURIComponent(characterMatch[1]));
 
   const streamMatch = /^\/api\/conversations\/([^/]+)\/stream$/.exec(path);
   if (streamMatch && method === 'POST') return handleStream(request, env, decodeURIComponent(streamMatch[1]));

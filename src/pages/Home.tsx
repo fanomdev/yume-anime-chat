@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Loader2, Search, Sparkles, X } from 'lucide-react';
+import { Loader2, Plus, Search, Sparkles, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import type { Character, CharactersResponse, ConversationSummary } from '@shared/types';
 import { api, ApiError } from '@/lib/api';
@@ -7,7 +7,7 @@ import { useAuth } from '@/lib/auth';
 import { CharacterCard } from '@/components/CharacterCard';
 
 export function HomePage() {
-  const { config } = useAuth();
+  const { user, config } = useAuth();
   const navigate = useNavigate();
   const [items, setItems] = useState<Character[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
@@ -17,6 +17,7 @@ export function HomePage() {
   const [category, setCategory] = useState('All');
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [preview, setPreview] = useState<Character | null>(null);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -48,6 +49,10 @@ export function HomePage() {
 
   const open = async (character: Character) => {
     if (busyId) return;
+    if (!user) {
+      setPreview(character);
+      return;
+    }
     setBusyId(character.id);
     setError('');
     try {
@@ -76,6 +81,15 @@ export function HomePage() {
             </h1>
           </div>
           <div className="flex items-center gap-2">
+            {user ? (
+              <button type="button" onClick={() => navigate('/create-character')} className="btn btn-ghost !px-3 !py-2 !text-[11px]">
+                <Plus size={13} /> Add character
+              </button>
+            ) : (
+              <button type="button" onClick={() => navigate('/auth')} className="btn btn-primary !px-3 !py-2 !text-[11px]">
+                Sign in
+              </button>
+            )}
             {!config.gemini ? (
               <span
                 className="chip !cursor-default !border-amber-400/25 !bg-amber-400/10 !text-[10px] !text-amber-200"
@@ -182,6 +196,37 @@ export function HomePage() {
           </div>
         )}
       </div>
+
+      {!user && preview ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <button type="button" aria-label="Close preview" className="absolute inset-0 bg-black/55 backdrop-blur-sm" onClick={() => setPreview(null)} />
+          <div className="panel relative z-10 max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-2xl p-5">
+            <button type="button" onClick={() => setPreview(null)} className="absolute right-3 top-3 rounded-lg p-1.5 text-[rgb(var(--muted))] hover:bg-[rgb(var(--panel-3))]" aria-label="Close">
+              <X size={16} />
+            </button>
+            <div className="flex gap-4">
+              {preview.avatarUrl ? (
+                <img src={preview.avatarUrl} alt="" className="h-24 w-20 shrink-0 rounded-xl object-cover object-top" />
+              ) : null}
+              <div className="min-w-0 pr-5">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[rgb(var(--faint))]">Guest preview</p>
+                <h2 className="mt-1 font-display text-xl">{preview.name}</h2>
+                <p className="mt-1 text-xs text-[rgb(var(--muted))]">{preview.universe}</p>
+                {preview.tagline ? <p className="mt-2 text-xs leading-relaxed">{preview.tagline}</p> : null}
+              </div>
+            </div>
+            {preview.description ? <p className="mt-4 max-h-44 overflow-y-auto text-xs leading-relaxed text-[rgb(var(--muted))]">{preview.description}</p> : null}
+            {preview.personality.length ? (
+              <div className="mt-4 flex flex-wrap gap-1.5">{preview.personality.slice(0, 12).map((trait) => <span key={trait} className="chip !cursor-default !text-[10px]">{trait}</span>)}</div>
+            ) : null}
+            {preview.greeting ? <p className="mt-4 rounded-xl bg-[rgb(var(--panel-2))] p-3 text-xs italic leading-relaxed">{preview.greeting}</p> : null}
+            <div className="mt-5 grid gap-2 sm:grid-cols-2">
+              <button type="button" onClick={() => navigate('/auth')} className="btn btn-primary !text-xs">Sign in to chat</button>
+              <button type="button" onClick={() => { setPreview(null); }} className="btn btn-ghost !text-xs">Keep browsing</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

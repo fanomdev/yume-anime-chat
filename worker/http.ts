@@ -128,12 +128,20 @@ export function isHttps(request: Request): boolean {
 
 /* ---------------------------------- origin ---------------------------------- */
 
-export function allowedOrigins(env: { APP_URL?: string }): Set<string> {
+export function allowedOrigins(env: { APP_URL?: string; ALLOWED_ORIGINS?: string }): Set<string> {
   const origins = new Set<string>();
-  for (const value of [env.APP_URL ?? '']) {
+  const configured = [env.APP_URL ?? '', env.ALLOWED_ORIGINS ?? ''].join(' ').split(/[\s,]+/);
+  for (const value of configured) {
     const origin = value.trim().replace(/\/+$/, '');
     if (origin) origins.add(origin);
   }
+
+  // Both currently assigned Vercel production aliases. Additional preview,
+  // branch or custom domains can be supplied through ALLOWED_ORIGINS.
+  origins.add('https://asdasd-asd-b44e.vercel.app');
+  origins.add('https://yume-anime-chat-asd-b44e.vercel.app');
+  origins.add('https://asdasd-six-amber.vercel.app');
+
   // Local development only.
   origins.add('http://localhost:5173');
   origins.add('http://127.0.0.1:5173');

@@ -48,6 +48,20 @@ export interface Character {
   tags: string[];
   popularity: number;
   isOfficial: boolean;
+  /** True for a private character added by a user, rather than shared source data. */
+  isCustom?: boolean;
+}
+
+/** A character result returned by the free AniList GraphQL API. */
+export interface AniListCandidate {
+  id: number;
+  name: string;
+  universe: string;
+  tagline: string;
+  description: string;
+  avatarUrl: string;
+  imageUrl: string;
+  tags: string[];
 }
 
 export interface Message {

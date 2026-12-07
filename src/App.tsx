@@ -17,6 +17,7 @@ import { GradientBackground } from '@/components/GradientBackground';
 import { AuthPage } from '@/pages/Auth';
 import { HomePage } from '@/pages/Home';
 import { ChatPage } from '@/pages/Chat';
+import { CreateCharacterPage } from '@/pages/CreateCharacter';
 import { SettingsPage } from '@/pages/Settings';
 
 function Splash() {
@@ -43,7 +44,11 @@ function useConversations(activeId: string | null) {
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
-    if (!user) return;
+    if (!user) {
+      setItems([]);
+      setLoading(false);
+      return;
+    }
     try {
       const data = await api.get<{ items: ConversationSummary[] }>('/api/conversations');
       setItems(data.items);
@@ -115,9 +120,7 @@ function Shell() {
     navigate('/auth', { replace: true });
   };
 
-  if (!user) return null;
-
-  const sidebar = (
+  const sidebar = user ? (
     <Sidebar
       conversations={items}
       activeId={activeId}
@@ -130,6 +133,28 @@ function Shell() {
       onLogout={signOut}
       onClose={drawerOpen ? () => setDrawerOpen(false) : undefined}
     />
+  ) : (
+    <div className="flex h-full flex-col bg-[rgb(var(--panel)/0.92)] px-4 py-5 backdrop-blur-xl">
+      <div className="flex items-center gap-2 px-2">
+        <MoonStar size={18} className="text-[rgb(var(--accent))]" />
+        <span className="font-display text-lg font-semibold">Yume</span>
+      </div>
+      <p className="mt-4 px-2 text-[11px] leading-relaxed text-[rgb(var(--muted))]">
+        Browse every character. Sign in to chat, create your own, and sync your story across devices.
+      </p>
+      <div className="mt-4 grid gap-2">
+        <button type="button" onClick={() => navigate('/auth')} className="btn btn-primary !justify-start !py-2.5 !text-xs">
+          Sign in
+        </button>
+        <button type="button" onClick={() => navigate('/auth')} className="btn btn-ghost !justify-start !py-2.5 !text-xs">
+          Create account
+        </button>
+      </div>
+      <button type="button" onClick={() => navigate('/')} className="nav-item mt-5 !text-xs" data-active={!isChat}>
+        Discover characters
+      </button>
+      <div className="mt-auto p-2 text-[10px] text-[rgb(var(--faint))]">Guest preview · no login needed</div>
+    </div>
   );
 
   return (
@@ -192,16 +217,32 @@ export function App() {
       <GradientBackground />
       <Routes>
         <Route path="/auth" element={<AuthPage />} />
-        <Route
-          element={
-            <RequireAuth>
-              <Shell />
-            </RequireAuth>
-          }
-        >
+        <Route element={<Shell />}>
           <Route index element={<HomePage />} />
-          <Route path="/chat/:id" element={<ChatRoute />} />
-          <Route path="/settings" element={<SettingsPage />} />
+          <Route
+            path="/chat/:id"
+            element={
+              <RequireAuth>
+                <ChatRoute />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/settings"
+            element={
+              <RequireAuth>
+                <SettingsPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/create-character"
+            element={
+              <RequireAuth>
+                <CreateCharacterPage />
+              </RequireAuth>
+            }
+          />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

@@ -125,6 +125,7 @@ export function toCharacter(row: Row): Character {
     tags: parseArray(row.tags),
     popularity: num(row.popularity),
     isOfficial: bool(row.is_official),
+    isCustom: row.owner_id != null && row.owner_id !== '',
   };
 }
 
@@ -305,19 +306,24 @@ export interface CharacterQuery {
 export async function searchCharacters(
   env: Env,
   { q, category, limit = 60, offset = 0 }: CharacterQuery,
+  viewerId: string | null = null,
 ): Promise<{ items: Character[]; total: number; categories: string[] }> {
-  const where: string[] = [];
-  const bindings: unknown[] = [];
+  const where: string[] = ['(owner_id IS NULL OR owner_id = ?)'];
+  const bindings: unknown[] = [viewerId ?? '__no_custom_characters__'];
   if (q) {
-    where.push('(name LIKE ? OR universe LIKE ? OR tagline LIKE ? OR tags LIKE ?)');
+    where.push('(name LIKE ? OR universe LIKE ? OR tagline LIKE ? OR tags LIKE ? OR description LIKE ?)');
     const like = `%${q.replace(/[%_]/g, (m) => `\\${m}`)}%`;
-    bindings.push(like, like, like, like);
+    bindings.push(like, like, like, like, like);
   }
   if (category && category !== 'All') {
     where.push('category = ?');
     bindings.push(category);
   }
-  const clause = where.length ? `WHERE ${where.join(' AND ')}` : '';
+  const clause = `WHERE ${where.join(' AND ')}`;
+  const categoryClause = viewerId
+    ? 'WHERE owner_id IS NULL OR owner_id = ?'
+    : 'WHERE owner_id IS NULL';
+  const categoryBindings = viewerId ? [viewerId] : [];
   const [items, count, categories] = await Promise.all([
     env.DB.prepare(
       `SELECT * FROM characters ${clause} ORDER BY popularity DESC, name ASC LIMIT ? OFFSET ?`,
@@ -327,7 +333,9 @@ export async function searchCharacters(
     env.DB.prepare(`SELECT COUNT(*) AS n FROM characters ${clause}`)
       .bind(...bindings)
       .first<Row>(),
-    env.DB.prepare("SELECT DISTINCT category FROM characters ORDER BY category ASC").all<Row>(),
+    env.DB.prepare(`SELECT DISTINCT category FROM characters ${categoryClause} ORDER BY category ASC`)
+      .bind(...categoryBindings)
+      .all<Row>(),
   ]);
   return {
     items: items.results.map(toCharacter),
@@ -336,11 +344,80 @@ export async function searchCharacters(
   };
 }
 
-export async function findCharacter(env: Env, idOrSlug: string): Promise<Character | null> {
-  const row = await env.DB.prepare('SELECT * FROM characters WHERE id = ? OR slug = ? LIMIT 1')
-    .bind(idOrSlug, idOrSlug)
+export async function findCharacter(
+  env: Env,
+  idOrSlug: string,
+  viewerId: string | null = null,
+): Promise<Character | null> {
+  const row = await env.DB.prepare(
+    'SELECT * FROM characters WHERE (id = ? OR slug = ?) AND (owner_id IS NULL OR owner_id = ?) LIMIT 1',
+  )
+    .bind(idOrSlug, idOrSlug, viewerId ?? '__no_custom_characters__')
     .first<Row>();
   return row ? toCharacter(row) : null;
+}
+
+export interface CustomCharacterInput {
+  name: string;
+  universe: string;
+  category: string;
+  avatarUrl: string;
+  tagline: string;
+  description: string;
+  personality: string[];
+  appearance: string;
+  speakingStyle: string;
+  greeting: string;
+  tags?: string[];
+}
+
+function slugify(value: string): string {
+  return (
+    value
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-zA-Z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .toLowerCase()
+      .slice(0, 50) || 'character'
+  );
+}
+
+export async function createCustomCharacter(
+  env: Env,
+  ownerId: string,
+  input: CustomCharacterInput,
+): Promise<Character | null> {
+  const id = uid('custom_');
+  const timestamp = now();
+  const slug = `${slugify(input.name)}-${id.slice(-8)}`;
+  const tags = input.tags?.length ? input.tags : [input.category, input.universe, ...input.personality.slice(0, 4)];
+  await env.DB.prepare(
+    `INSERT INTO characters (
+      id, slug, name, universe, category, avatar_url, tagline, description, personality, appearance,
+      speaking_style, greeting, tags, popularity, is_official, created_at, owner_id
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
+  )
+    .bind(
+      id,
+      slug,
+      input.name,
+      input.universe,
+      input.category,
+      input.avatarUrl,
+      input.tagline,
+      input.description,
+      JSON.stringify(input.personality),
+      input.appearance,
+      input.speakingStyle,
+      input.greeting,
+      JSON.stringify(tags.filter(Boolean).slice(0, 24)),
+      1200,
+      timestamp,
+      ownerId,
+    )
+    .run();
+  return findCharacter(env, id, ownerId);
 }
 
 /* -------------------------------- conversations ------------------------------- */

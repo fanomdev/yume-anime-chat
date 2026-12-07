@@ -4,6 +4,8 @@ export interface Env {
   ASSETS?: Fetcher;
   APP_URL?: string;
   APP_NAME?: string;
+  /** Comma/space-separated extra origins allowed to make authenticated mutations. */
+  ALLOWED_ORIGINS?: string;
   GEMINI_API_KEY?: string;
   GEMINI_MODEL?: string;
 }
