@@ -103,7 +103,7 @@ time. Images are resized and stored under `public/characters/`.
 ## Notes
 
 - Session tokens are stored as SHA-256 hashes in D1; passwords use PBKDF2-SHA256
-  (210k iterations) with a per-user salt.
+  (100k iterations, Cloudflare's runtime maximum) with a per-user salt.
 - Mutating requests are origin-checked and cookies are `SameSite=Lax`,
   `HttpOnly`, and `Secure` over HTTPS.
 - Rate limiting is in-memory per Worker isolate — fine for personal use. For a
