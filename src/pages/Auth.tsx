@@ -42,7 +42,7 @@ export function AuthPage() {
   };
 
   return (
-    <div className="flex min-h-[100dvh] flex-col">
+    <div className="page-enter flex min-h-[100dvh] flex-col">
       <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-5 py-5 sm:px-8">
         <Link to="/" className="btn btn-icon !h-9 !w-9" aria-label="Back">
           <ArrowLeft size={17} />

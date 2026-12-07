@@ -5,6 +5,7 @@ import type { Character, CharactersResponse, ConversationSummary } from '@shared
 import { api, ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { CharacterCard } from '@/components/CharacterCard';
+import { Thinking } from '@/components/Thinking';
 
 export function HomePage() {
   const { user, config } = useAuth();
@@ -102,7 +103,11 @@ export function HomePage() {
                 <Sparkles size={10} /> Gemini connected
               </span>
             )}
-            <span className="hidden text-[11px] text-[rgb(var(--faint))] sm:block">{total} characters</span>
+            {loading ? (
+              <Thinking label="Working..." size={16} />
+            ) : (
+              <span className="hidden text-[11px] text-[rgb(var(--faint))] sm:block">{total} characters</span>
+            )}
           </div>
         </div>
 

@@ -32,7 +32,7 @@ export function Composer({ value, onChange, onSend, onStop, generating, characte
       <div className="mx-auto w-full max-w-3xl">
         {generating ? (
           <div className="mb-2 flex items-center justify-between gap-3 px-1">
-            <Thinking label={`${characterName} is working`} />
+            <Thinking label={`${characterName} is working...`} />
             <button type="button" onClick={onStop} className="btn btn-ghost !py-1.5 !text-xs">
               <Square size={11} fill="currentColor" /> Stop
             </button>

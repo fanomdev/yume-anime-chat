@@ -51,6 +51,7 @@ import {
   type AiTurn,
 } from './ai';
 import { searchAniList } from './anilist';
+import { getCachedReply, repeatedReplyCacheKey, storeCachedReply } from './cache';
 import type {
   AniListCandidate,
   AuthResponse,
@@ -333,6 +334,16 @@ async function handleStream(request: Request, env: Env, conversationId: string):
   const history: AiTurn[] = priorMessages.map((message) => ({ role: message.role, content: message.content }));
   const relationship = await getRelationship(env, auth.userId, conversation.characterId);
   const system = buildSystemPrompt(conversation.character, relationship, auth.user.displayName, history, content);
+  const repeatCacheKey = env.GEMINI_API_KEY?.trim()
+    ? await repeatedReplyCacheKey({
+        ownerId: auth.userId,
+        characterId: conversation.characterId,
+        message: content,
+        relationshipLevel: relationship.level,
+        displayName: auth.user.displayName,
+      })
+    : null;
+  const cachedReply = repeatCacheKey ? await getCachedReply(env, repeatCacheKey) : null;
 
   const assistantId = uid('msg_');
   const abort = new AbortController();
@@ -372,10 +383,23 @@ async function handleStream(request: Request, env: Env, conversationId: string):
       };
 
       try {
-        if (env.GEMINI_API_KEY?.trim()) {
+        if (cachedReply?.response.trim()) {
+          onDelta(cachedReply.response);
+          provider = `cache:${cachedReply.provider || 'gemini'}`;
+        } else if (env.GEMINI_API_KEY?.trim()) {
           try {
             const result = await streamGemini(env, system, history, content, onDelta, abort.signal);
             provider = result.provider;
+            if (accumulated.trim() && repeatCacheKey) {
+              await storeCachedReply(
+                env,
+                repeatCacheKey,
+                auth.userId,
+                conversation.characterId,
+                accumulated.trim(),
+                result.provider,
+              );
+            }
           } catch (error) {
             console.error('Gemini failed, falling back locally', error);
             if (!accumulated.trim()) {

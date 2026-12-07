@@ -369,7 +369,7 @@ export function ChatPage() {
 
           {generating && !messages.some((message) => message.role === 'assistant' && message.id.startsWith('local_ai_') && message.content) ? (
             <div className="flex items-center gap-2 pl-1">
-              <Thinking label={`${character.name} is working`} />
+              <Thinking label={`${character.name} is working...`} />
             </div>
           ) : null}
 

@@ -14,6 +14,7 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { Sidebar } from '@/components/Sidebar';
 import { GradientBackground } from '@/components/GradientBackground';
+import { MicroInteractions } from '@/components/MicroInteractions';
 import { AuthPage } from '@/pages/Auth';
 import { HomePage } from '@/pages/Home';
 import { ChatPage } from '@/pages/Chat';
@@ -203,7 +204,7 @@ function Shell() {
           </div>
         ) : null}
 
-        <div className="min-h-0 flex-1">
+        <div key={location.pathname} className="page-enter min-h-0 flex-1">
           <Outlet />
         </div>
       </main>
@@ -215,6 +216,7 @@ export function App() {
   return (
     <>
       <GradientBackground />
+      <MicroInteractions />
       <Routes>
         <Route path="/auth" element={<AuthPage />} />
         <Route element={<Shell />}>

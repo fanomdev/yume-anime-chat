@@ -64,7 +64,7 @@ export function MessageBubble({ message, character, streaming = false }: Message
         </div>
         <div className="message-ai max-w-[92%] rounded-2xl rounded-tl-md px-4 py-3 sm:max-w-[78%]">
           {streaming && !message.content ? (
-            <span className="shimmer-text text-sm font-medium">Working…</span>
+            <span className="shimmer-text text-sm font-medium">Working...</span>
           ) : (
             <div className={cn(streaming && 'typing-caret')}>
               <RoleplayText text={message.content} />

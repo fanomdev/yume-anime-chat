@@ -2,6 +2,8 @@
 import type { AniListCandidate } from '../shared/types';
 
 const ANILIST_URL = 'https://graphql.anilist.co';
+const ANILIST_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const ANILIST_CACHE = new Map<string, { expiresAt: number; items: AniListCandidate[] }>();
 
 const SEARCH_QUERY = `
   query ($search: String!) {
@@ -55,6 +57,9 @@ function titleCaseName(raw: string): string {
 export async function searchAniList(query: string): Promise<AniListCandidate[]> {
   const trimmed = query.trim().slice(0, 120);
   if (!trimmed) return [];
+  const cacheKey = trimmed.toLowerCase().replace(/\s+/g, ' ');
+  const cached = ANILIST_CACHE.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) return cached.items;
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 12_000);
@@ -89,7 +94,7 @@ export async function searchAniList(query: string): Promise<AniListCandidate[]> 
   }
 
   const nodes = payload?.data?.Page?.characters ?? [];
-  return nodes.slice(0, 12).map((node) => {
+  const items = nodes.slice(0, 12).map((node) => {
     const rawName = node.name?.userPreferred || node.name?.full || node.name?.native || trimmed;
     const name = titleCaseName(rawName);
     const description = cleanDescription(node.description);
@@ -106,4 +111,10 @@ export async function searchAniList(query: string): Promise<AniListCandidate[]> 
       tags: ['Custom', title, name].filter(Boolean),
     };
   });
+  ANILIST_CACHE.set(cacheKey, { expiresAt: Date.now() + ANILIST_CACHE_TTL_MS, items });
+  if (ANILIST_CACHE.size > 300) {
+    const first = ANILIST_CACHE.keys().next().value;
+    if (first) ANILIST_CACHE.delete(first);
+  }
+  return items;
 }

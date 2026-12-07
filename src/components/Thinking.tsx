@@ -8,7 +8,7 @@ interface ThinkingProps {
 }
 
 /** Animated thinking orb from @yogesharc/thinking-orbs. */
-export function Thinking({ label = 'Working', className, size = 18 }: ThinkingProps) {
+export function Thinking({ label = 'Working...', className, size = 18 }: ThinkingProps) {
   return (
     <span className={cn('inline-flex items-center gap-2 text-[rgb(var(--muted))]', className)}>
       <span className="text-[rgb(var(--accent))]">

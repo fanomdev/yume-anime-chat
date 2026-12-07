@@ -156,6 +156,33 @@ body::before {
 }
 
 /* --------------------------------------------------------------- primitives */
+/* -------------------------------- motion -------------------------------- */
+.page-enter {
+  animation: pageEnter 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes pageEnter {
+  from { opacity: 0; transform: translate3d(0, 12px, 0) scale(0.985); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+.has-ripple { overflow: hidden; }
+.click-ripple {
+  position: absolute;
+  z-index: 0;
+  border-radius: 9999px;
+  background: rgb(var(--accent-strong) / 0.24);
+  pointer-events: none;
+  transform: scale(0);
+  animation: clickRipple 520ms ease-out both;
+}
+@keyframes clickRipple {
+  to { transform: scale(1); opacity: 0; }
+}
+
+.card-lift:active { transform: translateY(1px) scale(0.985); }
+.nav-item:active { transform: scale(0.97); }
+
 .panel {
   background-color: rgb(var(--panel) / 0.86);
   border: 1px solid rgb(var(--border-soft));
@@ -185,7 +212,7 @@ body::before {
   border: 1px solid transparent;
   white-space: nowrap;
 }
-.btn:active { transform: translateY(1px) scale(0.99); }
+.btn:active { transform: translateY(1px) scale(0.97); }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
 .btn-primary {
@@ -245,6 +272,7 @@ body::before {
   white-space: nowrap;
 }
 .chip:hover { color: rgb(var(--text)); border-color: rgb(var(--border)); background: rgb(var(--panel-3)); }
+.chip:active { transform: scale(0.94); }
 .chip[data-active='true'] {
   color: rgb(var(--text));
   border-color: rgb(var(--accent-strong) / 0.55);
