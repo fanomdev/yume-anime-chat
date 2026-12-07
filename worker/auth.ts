@@ -5,7 +5,7 @@ import { cookie, fail, isHttps, now, parseCookies, randomToken, sha256, str } fr
 
 export const SESSION_COOKIE = 'yume_session';
 const SESSION_DAYS = 30;
-const PBKDF2_ITERATIONS = 210_000;
+const PBKDF2_ITERATIONS = 100_000;
 
 export interface AuthResult {
   userId: string;
