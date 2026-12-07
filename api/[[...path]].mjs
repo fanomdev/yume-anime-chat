@@ -38,9 +38,22 @@ function targetBase() {
 function incomingUrl(req) {
   const raw = req.url || '/api';
   const queryIndex = raw.indexOf('?');
-  const path = queryIndex >= 0 ? raw.slice(0, queryIndex) : raw;
-  const query = queryIndex >= 0 ? raw.slice(queryIndex) : '';
-  return { path: path.startsWith('/api') ? path : `/api${path}`, query };
+  let path = queryIndex >= 0 ? raw.slice(0, queryIndex) : raw;
+  const params = new URLSearchParams(queryIndex >= 0 ? raw.slice(queryIndex + 1) : '');
+
+  // vercel.json routes nested API requests to /api with __vercel_path.
+  let rewrittenPath = params.get('__vercel_path') || '';
+  if (!rewrittenPath && req.query?.__vercel_path) {
+    rewrittenPath = Array.isArray(req.query.__vercel_path)
+      ? req.query.__vercel_path.join('/')
+      : String(req.query.__vercel_path);
+  }
+  params.delete('__vercel_path');
+  if (rewrittenPath) path = `/api/${rewrittenPath.replace(/^\/+/, '')}`;
+
+  if (!path.startsWith('/api')) path = `/api${path}`;
+  const queryString = params.toString();
+  return { path, query: queryString ? `?${queryString}` : '' };
 }
 
 async function readBody(req) {
